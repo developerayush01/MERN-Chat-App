@@ -1,5 +1,6 @@
+
 import { createContext, useState, useEffect } from 'react';
-import axios from 'axios';
+import axiosInstance from '../services/api';
 
 export const AuthContext = createContext();
 
@@ -10,9 +11,7 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const res = await axios.get('http://localhost:5000/api/users/me', {
-          withCredentials: true,
-        });
+        const res = await axiosInstance.get('/users/me');
         setUser(res.data);
       } catch (error) {
         setUser(null);
@@ -20,6 +19,7 @@ export const AuthProvider = ({ children }) => {
         setLoading(false);
       }
     };
+
     checkAuth();
   }, []);
 
@@ -32,7 +32,9 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, setUser, login, logout, loading }}>
+    <AuthContext.Provider
+      value={{ user, setUser, login, logout, loading }}
+    >
       {children}
     </AuthContext.Provider>
   );
