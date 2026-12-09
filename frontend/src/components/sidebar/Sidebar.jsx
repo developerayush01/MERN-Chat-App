@@ -20,12 +20,13 @@ const Sidebar = ({ selectedConversation, setSelectedConversation }) => {
   const [search, setSearch] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
 
   // Fetch conversations
   useEffect(() => {
     const getConversations = async () => {
       try {
-        const res = await api.get('/api/conversations');
+        const res = await api.get('/conversations');
         setConversations(res.data);
       } catch (error) {
         console.error(
@@ -67,13 +68,15 @@ const Sidebar = ({ selectedConversation, setSelectedConversation }) => {
 
     if (!username) {
       setSearchResults([]);
+      setHasSearched(false);
       return;
     }
 
     setLoading(true);
+    setHasSearched(true);
 
     try {
-      const res = await api.get('/api/users/search', {
+      const res = await api.get('/users/search', {
         params: { username },
       });
 
@@ -83,6 +86,7 @@ const Sidebar = ({ selectedConversation, setSelectedConversation }) => {
         'Error searching users:',
         error.response?.data || error.message
       );
+
       setSearchResults([]);
     } finally {
       setLoading(false);
@@ -92,7 +96,7 @@ const Sidebar = ({ selectedConversation, setSelectedConversation }) => {
   // Start or open a conversation
   const handleSelectUser = async (userId) => {
     try {
-      const res = await api.post('/api/conversations', {
+      const res = await api.post('/conversations', {
         receiverId: userId,
       });
 
@@ -100,13 +104,12 @@ const Sidebar = ({ selectedConversation, setSelectedConversation }) => {
 
       setSearch('');
       setSearchResults([]);
+      setHasSearched(false);
 
       setConversations((prev) => {
         const exists = prev.some((conv) => conv._id === res.data._id);
 
-        return exists
-          ? prev
-          : [res.data, ...prev];
+        return exists ? prev : [res.data, ...prev];
       });
     } catch (error) {
       console.error(
@@ -119,7 +122,7 @@ const Sidebar = ({ selectedConversation, setSelectedConversation }) => {
   // Logout
   const handleLogout = async () => {
     try {
-      await api.post('/api/users/logout');
+      await api.post('/users/logout');
       logout();
     } catch (error) {
       console.error(
@@ -138,11 +141,14 @@ const Sidebar = ({ selectedConversation, setSelectedConversation }) => {
 
   return (
     <div className="sidebar">
+
+      {/* Sidebar Header */}
       <div className="sidebar-header">
         <div className="sidebar-user">
           <div className="avatar">
             {user?.username?.[0]?.toUpperCase() || '?'}
           </div>
+
           <span>{user?.username}</span>
         </div>
 
@@ -151,12 +157,17 @@ const Sidebar = ({ selectedConversation, setSelectedConversation }) => {
         </button>
       </div>
 
+      {/* User Search */}
       <form className="search-form" onSubmit={handleSearch}>
         <input
           type="text"
           placeholder="Search users..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setHasSearched(false);
+            setSearchResults([]);
+          }}
         />
 
         <button type="submit" disabled={loading}>
@@ -164,6 +175,7 @@ const Sidebar = ({ selectedConversation, setSelectedConversation }) => {
         </button>
       </form>
 
+      {/* Search Results */}
       {searchResults.length > 0 && (
         <div className="search-results">
           {searchResults.map((u) => (
@@ -182,12 +194,14 @@ const Sidebar = ({ selectedConversation, setSelectedConversation }) => {
         </div>
       )}
 
-      {!loading && search.trim() && searchResults.length === 0 && (
+      {/* No Search Results */}
+      {hasSearched && !loading && searchResults.length === 0 && (
         <div className="search-empty">
           No users found.
         </div>
       )}
 
+      {/* Conversations */}
       <div className="conversations-list">
         {conversations.map((conv) => {
           const other = getOtherParticipant(conv);
@@ -223,6 +237,7 @@ const Sidebar = ({ selectedConversation, setSelectedConversation }) => {
           );
         })}
       </div>
+
     </div>
   );
 };
