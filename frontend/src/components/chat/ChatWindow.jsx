@@ -1,5 +1,5 @@
+
 import { useContext, useEffect, useRef, useState } from 'react';
-import axios from 'axios';
 import axiosInstance from '../../services/api';
 import { AuthContext } from '../../context/AuthContext';
 import { SocketContext } from '../../context/SocketContext';
@@ -7,35 +7,47 @@ import { SocketContext } from '../../context/SocketContext';
 const ChatWindow = ({ selectedConversation }) => {
   const { user } = useContext(AuthContext);
   const { socket } = useContext(SocketContext);
+
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const messagesEndRef = useRef(null);
 
+  // Fetch messages when a conversation is selected
   useEffect(() => {
-    if (!selectedConversation) return;
+    if (!selectedConversation) {
+      setMessages([]);
+      return;
+    }
 
     const getMessages = async () => {
       try {
-        const res = await axios.get(
-          `/messages/${selectedConversation._id}`,
-          { withCredentials: true }
+        const res = await axiosInstance.get(
+          `/messages/${selectedConversation._id}`
         );
+
         setMessages(res.data);
       } catch (error) {
-        console.error(error);
+        console.error(
+          'Error fetching messages:',
+          error.response?.data || error.message
+        );
       }
     };
 
     getMessages();
   }, [selectedConversation]);
 
+  // Listen for incoming messages
   useEffect(() => {
-    if (!socket || !selectedConversation) return;
+    if (!socket || !selectedConversation || !user) return;
 
     socket.emit('joinConversation', selectedConversation._id);
 
     const handleReceiveMessage = (message) => {
-      if (message.sender._id !== user._id) {
+      if (
+        message.conversationId === selectedConversation._id &&
+        message.sender._id !== user._id
+      ) {
         setMessages((prev) => [...prev, message]);
       }
     };
@@ -47,36 +59,45 @@ const ChatWindow = ({ selectedConversation }) => {
     };
   }, [socket, selectedConversation, user]);
 
+  // Automatically scroll to the latest message
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  // Send a message
   const handleSend = async () => {
-  if (!newMessage.trim()) return;
+    if (!newMessage.trim() || !selectedConversation) return;
 
-  try {
-    const res = await axios.post(
-      '/messages', {
-  conversationId: selectedConversation._id,
-  content: newMessage,
-      },
-      { withCredentials: true }
-    );
-    setMessages((prev) => [...prev, res.data]);
-    setNewMessage('');
-  
-    socket.emit('sendMessage', res.data);
-  } catch (error) {
-    console.error(error);
-  }
-};
+    try {
+      const res = await axiosInstance.post('/messages', {
+        conversationId: selectedConversation._id,
+        content: newMessage.trim(),
+      });
 
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter') handleSend();
+      setMessages((prev) => [...prev, res.data]);
+      setNewMessage('');
+
+      socket?.emit('sendMessage', res.data);
+    } catch (error) {
+      console.error(
+        'Message sending failed:',
+        error.response?.data || error.message
+      );
+    }
   };
 
+  // Send message when Enter is pressed
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      handleSend();
+    }
+  };
+
+  // Find the other participant
   const getOtherParticipant = () => {
-    return selectedConversation?.participants.find((p) => p._id !== user._id);
+    return selectedConversation?.participants.find(
+      (p) => p._id !== user?._id
+    );
   };
 
   if (!selectedConversation) {
@@ -90,20 +111,28 @@ const ChatWindow = ({ selectedConversation }) => {
     );
   }
 
+  const otherParticipant = getOtherParticipant();
+
   return (
     <div className="chat-window">
       <div className="chat-header">
-        <div className="avatar">{getOtherParticipant()?.username[0].toUpperCase()}</div>
-        <span>{getOtherParticipant()?.username}</span>
+        <div className="avatar">
+          {otherParticipant?.username?.[0]?.toUpperCase()}
+        </div>
+
+        <span>{otherParticipant?.username}</span>
       </div>
 
       <div className="messages-container">
         {messages.map((msg) => (
           <div
             key={msg._id}
-            className={`message ${msg.sender._id === user._id ? 'sent' : 'received'}`}
+            className={`message ${
+              msg.sender._id === user?._id ? 'sent' : 'received'
+            }`}
           >
             <p>{msg.content}</p>
+
             <span className="message-time">
               {new Date(msg.createdAt).toLocaleTimeString([], {
                 hour: '2-digit',
@@ -112,6 +141,7 @@ const ChatWindow = ({ selectedConversation }) => {
             </span>
           </div>
         ))}
+
         <div ref={messagesEndRef} />
       </div>
 
@@ -123,6 +153,7 @@ const ChatWindow = ({ selectedConversation }) => {
           onChange={(e) => setNewMessage(e.target.value)}
           onKeyDown={handleKeyDown}
         />
+
         <button onClick={handleSend}>Send</button>
       </div>
     </div>
