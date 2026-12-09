@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
+import axiosInstance from '../../services/api';
 import { AuthContext } from '../../context/AuthContext';
 import { SocketContext } from '../../context/SocketContext';
 
@@ -16,7 +17,7 @@ const ChatWindow = ({ selectedConversation }) => {
     const getMessages = async () => {
       try {
         const res = await axios.get(
-          `http://localhost:5000/api/messages/${selectedConversation._id}`,
+          `/messages/${selectedConversation._id}`,
           { withCredentials: true }
         );
         setMessages(res.data);
@@ -55,10 +56,9 @@ const ChatWindow = ({ selectedConversation }) => {
 
   try {
     const res = await axios.post(
-      'http://localhost:5000/api/messages',
-      {
-        conversationId: selectedConversation._id,
-        content: newMessage,
+      '/messages', {
+  conversationId: selectedConversation._id,
+  content: newMessage,
       },
       { withCredentials: true }
     );
